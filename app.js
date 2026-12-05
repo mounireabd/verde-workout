@@ -141,7 +141,7 @@ function start() {
     el('clock').textContent=time(Math.ceil((part.end-elapsed)/1000));
     el('timeLeft').textContent=`${time(Math.ceil((session.total-elapsed)/1000))} left`;
     el('fill').style.width=`${100*elapsed/session.total}%`;
-    drawExercise(canvas,part.pose,Math.max(0,part.seconds-(part.end-elapsed)/1000),motion.matches,part.equipment);
+    drawExercise(canvas,part,Math.max(0,part.seconds-(part.end-elapsed)/1000),motion.matches);
     if(!session.paused) frame=requestAnimationFrame(tick);
   }
   function pause(){

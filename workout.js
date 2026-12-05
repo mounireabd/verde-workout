@@ -116,11 +116,31 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
   return {exercises,circuits,stages,work,rest,rounds,minutes,level,mix,targets,warmup,cooldown};
 }
 
-function drawExercise(canvas, pose, seconds, reduced, equipment) {
+// Rep timing in seconds: move into the pose, hold, return, reset.
+const repTiming={
+  'Tempo squat':[3,.5,1,.3], 'Paused push-up':[1.4,.9,1,.2],
+  'Slow wall push-up':[2.6,.6,1.3,.2], 'Paused bird dog':[1,1.8,1,.3],
+  'Brisk march':[.28,0,.28,0], 'Lateral shuffle':[.35,0,.35,0],
+  'Easy walk':[.65,0,.65,0], 'Relaxed breathing':[2,.2,3,.2],
+  'Gentle chest opener':[1.5,3,1.5,.4]
+};
+function jointBetween(root,end,upper,lower,bend){
+  const dx=end[0]-root[0],dy=end[1]-root[1];
+  const distance=Math.max(.001,Math.hypot(dx,dy));
+  const along=Math.min(upper,(upper*upper-lower*lower+distance*distance)/(2*distance));
+  const height=bend*Math.sqrt(Math.max(0,upper*upper-along*along));
+  return [root[0]+(along*dx-height*dy)/distance,root[1]+(along*dy+height*dx)/distance];
+}
+function drawExercise(canvas, exercise, seconds, reduced) {
+  const {name,pose,equipment}=exercise;
   const ctx=canvas.getContext('2d');
-  const cycle=(1-Math.cos(seconds*Math.PI*(pose==='squat'?0.55:0.85)))/2;
-  const a=reduced ? Math.round(cycle) : cycle;
-  const side=Math.sin(seconds*2.7)>=0?1:-1;
+  const [out,hold,back,reset]=repTiming[name] || [1.15,.12,1.35,.15];
+  const duration=out+hold+back+reset;
+  if(reduced) seconds=out;
+  const t=seconds%duration;
+  const fraction=t<out ? t/out : 1-Math.min(1,Math.max(0,(t-out-hold)/back));
+  const a=(1-Math.cos(Math.PI*fraction))/2;
+  const side=Math.floor(seconds/duration)%2===0 ? 1 : -1;
   let head=[159,52], shoulder=[159,75], hip=[160,119];
   let elbows=[[143,98],[177,98]], hands=[[145,116],[175,116]];
   let knees=[[151,148],[170,148]], feet=[[149,174],[172,174]];
@@ -130,7 +150,7 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
   switch(pose) {
     case 'march':
     {
-      const lifted=23;
+      const lifted=name==='Easy walk'?8:23;
       const i=side===1?0:1, j=1-i;
       knees[i][1]-=lifted*a; feet[i][1]-=18*a;
       elbows[j][0]+=side*9*a; hands[j][1]-=30*a;
@@ -151,28 +171,33 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
       head=[121,62];shoulder=[116,82];hip=[113,127];
       knees=[[146,129],[140,133]];feet=[[151,173],[145,173]];
       prop([97,80],[97,132],[132,132]);prop([112,132],[112,175],[204,175],[204,75]);
-      if(pose==='shoulderMachine'){
-        elbows=[[128,103-35*a],[135,98-34*a]];hands=[[130,78-38*a],[140,73-36*a]];
-        prop([204,75],[179,49],[140,73-36*a]);
+      if(pose==='cableRow'){
+        hands=[[177-43*a,102+6*a],[178-43*a,100+6*a]];
       }else{
-        const reach=pose==='cableRow' ? 1-a : a;
-        elbows=[[118+32*reach,104-13*reach],[125+31*reach,100-13*reach]];
-        hands=[[139+40*reach,91],[146+40*reach,86]];
-        prop([204,91],hands[0]);
+        const overhead=pose==='shoulderMachine';
+        const pivot=overhead?[91,58]:[137,45];
+        const radius=overhead?53:49;
+        const angle=overhead?.4-.92*a:1.55-.98*a;
+        hands=[0,1].map(i=>[pivot[0]+radius*Math.cos(angle)+i*3,pivot[1]+radius*Math.sin(angle)-i*3]);
+        prop(pivot,hands[0]);
+        prop([97,132],pivot);
       }
+      elbows=hands.map(hand=>jointBetween(shoulder,hand,30,31,1));
       break;
     }
     case 'legMachine':
       head=[92,89];shoulder=[106,110];hip=[132,143];
-      knees=[[159+24*a,108+8*a],[166+23*a,114+8*a]];feet=[[194+21*a,122-8*a],[200+21*a,126-8*a]];
+      feet=[[175+28*a,125-21*a],[179+28*a,127-21*a]];
+      knees=feet.map(foot=>jointBetween(hip,foot,41,43,-1));
       elbows=[[119,130],[125,127]];hands=[[136,133],[143,129]];
-      prop([83,107],[126,151],[149,153]);prop([126,151],[126,175],[235,175],[217,131],[195,107]);
-      prop([183+21*a,106-8*a],[205+21*a,133-8*a]);break;
+      prop([83,107],[126,151],[149,153]);prop([126,151],[126,175],[232,175]);
+      break;
     case 'bike': {
-      const pedal=reduced ? 0 : Math.sin(seconds*4);
+      const angle=seconds*3.4;
       head=[143,57];shoulder=[132,76];hip=[109,118];elbows=[[147,96],[152,99]];hands=[[170,94],[174,98]];
-      knees=[[145,128-9*pedal],[145,128+9*pedal]];feet=[[142+10*pedal,149+9*pedal],[142-10*pedal,149-9*pedal]];
-      prop([102,120],[119,120]);prop([109,121],[142,149],[177,150],[171,97]);prop([118,173],[186,173]);prop([142,149],[142,173]);break;
+      feet=[angle,angle+Math.PI].map(q=>[139+12*Math.cos(q),148+12*Math.sin(q)]);
+      knees=feet.map(foot=>jointBetween(hip,foot,31,32,-1));
+      prop([99,123],[119,123]);prop([109,123],[139,148],[178,150],[171,97]);prop([111,174],[196,174]);prop([139,148],[129,174]);break;
     }
     case 'sideLunge':
       hip=[159+side*22*a,119+19*a];shoulder=[159+side*14*a,75+15*a];head=[159+side*14*a,52+15*a];
@@ -193,11 +218,13 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
     case 'roll':
       elbows.forEach(p=>p[1]-=10*a);hands.forEach(p=>p[1]-=10*a);
       shoulder[1]-=7*a;
+      shoulder[0]+=3*Math.sin(2*Math.PI*t/duration);
       break;
     case 'breathe':
       shoulder[1]-=4*a;head[1]-=3*a;
       break;
     case 'squeeze':
+      elbows=[[138+5*a,102],[181-5*a,102]];hands=[[156+3*a,88],[164-3*a,88]];break;
     case 'open':
       elbows=[[142-17*a,94],[177+17*a,94]];
       hands=[[157-38*a,92],[163+38*a,92]];
@@ -224,8 +251,14 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
       elbows=[[143-20*a,98-34*a],[177+20*a,98-34*a]];
       hands=[[145-21*a,116-84*a],[175+21*a,116-84*a]];
       break;
-    case 'step':
+    case 'step': {
+      const travel=name==='Lateral shuffle'?23:13;
+      const shift=side*travel*a;
+      for(const point of [head,shoulder,hip,...hands,...elbows]) point[0]+=shift;
       feet[side===1?1:0][0]+=side*26*a;
+      knees.forEach(point=>point[0]+=shift);
+      if(name==='Lateral shuffle') for(const point of [head,shoulder,hip,...hands,...elbows]) point[1]+=9;
+    }
       break;
     case 'balance': {
       const i=side===1?1:0;
@@ -237,6 +270,7 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
       knees=[[151-9*a,148],[170-4*a,148]];
       elbows=[[143+40*a,98+23*a],[177+24*a,98+21*a]];
       hands=[[145+42*a,116+20*a],[175+25*a,116+16*a]];
+      if(equipment){hands=[[157,117+36*a],[168,117+36*a]];elbows=hands.map(hand=>jointBetween(shoulder,hand,30,30,1));}
       break;
     case 'lunge':
       hip=[160,119+24*a];shoulder=[159,75+24*a];head=[159,52+24*a];
@@ -257,7 +291,7 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
       knees=[[162+12*a,146+2*a],[170+14*a,147+3*a]];
       feet=[[155,174],[166,174]];
       elbows=[[185,98-6*a],[188,97-6*a]]; hands=[[198,104-22*a],[202,98-20*a]];
-      if(pose==='goblet'){hands=[[175,78+27*a],[182,81+27*a]];}
+      if(pose==='goblet'){hands=[[174,84+27*a],[180,84+27*a]];elbows=[[159,100+27*a],[172,103+27*a]];}
       if(pose==='reach'){elbows=[[180,44+55*a],[185,42+52*a]];hands=[[184,21+73*a],[191,19+72*a]];}
       break;
     case 'wall':
@@ -275,6 +309,8 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
       hip=[134,117]; shoulder=[183,118];head=[205,114];
       elbows=[[188,144],[192+11*a,139-20*a]];hands=[[190,174],[193+44*a,172-51*a]];
       knees=[[130,166],[135-28*a,161-43*a]];feet=[[107,173],[109-27*a,170-53*a]];
+      if(side<0){elbows.reverse();hands.reverse();}
+      else {knees.reverse();feet.reverse();}
       break;
     case 'plank':
     case 'push':
@@ -297,6 +333,34 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
   function line(points,color,width) {
     ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));
     ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+  }
+  function wheel(x,y,r){
+    ctx.fillStyle='#54796a';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d5dfd4';ctx.beginPath();ctx.arc(x,y,r*.54,0,Math.PI*2);ctx.fill();
+  }
+  if(['chestMachine','shoulderMachine','cableRow'].includes(pose)){
+    line([[211,170],[211,59],[243,59],[243,170]],'#728a7c',4);
+    for(let i=0;i<8;i++){
+      const y=159-i*6-(i>=4?17*a:0);
+      line([[216,y],[237,y]],i>=4?'#355a49':'#7b9485',5);
+    }
+    const pulley=pose==='cableRow'?[204,101]:[204,62];
+    line([[226,117-17*a],[226,61],pulley,hands[0]],'#40534a',1.8);
+    wheel(...pulley,4);
+    line([[101,131],[132,131]],'#284e40',7);
+  }
+  if(pose==='legMachine'){
+    line([[157,157],[235,98]],'#6c8276',5);
+    const [x,y]=feet[0];
+    line([[x-5,y-11],[x+13,y+13]],'#355a49',7);
+    wheel(x+12,y+7,5);
+  }
+  if(pose==='bike'){
+    wheel(180,150,18);
+    const spin=seconds*3.4;
+    line([[180,150],[180+14*Math.cos(spin),150+14*Math.sin(spin)]],'#c9ac71',2);
+    line([feet[0],[139,148],feet[1]],'#9c7848',4);
+    for(const [x,y] of feet) line([[x-5,y+3],[x+8,y+3]],'#35483c',3);
   }
   props.forEach(points=>line(points,'#a88a54',5));
   // Draw tapered limbs so the silhouette follows the moving joints.
@@ -326,8 +390,14 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
     line([[x+2,y-13],[x+5,y-17],[x+4,y-21]],'#8fac99',1.5);
   }
   if(equipment==='Dumbbells'){
-    ctx.fillStyle='#98671f';
-    for(const [x,y] of hands) ctx.fillRect(x-7,y-4,14,8);
+    const grips=pose==='goblet' ? [[(hands[0][0]+hands[1][0])/2,hands[0][1]]] : hands;
+    for(const [x,y] of grips){
+      ctx.save();ctx.translate(x,y);
+      if(pose==='goblet') ctx.rotate(Math.PI/2);
+      line([[-7,0],[7,0]],'#b99859',3);
+      for(const offset of [-8,8]) line([[offset,-4],[offset,4]],'#374b43',5);
+      ctx.restore();
+    }
   }
   ctx.fillStyle='#c48c69';ctx.beginPath();ctx.ellipse(...head,8.5,11,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#42342e';ctx.beginPath();ctx.ellipse(head[0]-1,head[1]-5,8.8,6,-.14,0,Math.PI*2);ctx.fill();
