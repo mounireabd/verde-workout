@@ -1,6 +1,6 @@
-const CACHE = 'verde-workout-v9';
+const CACHE = 'verde-workout-v10';
 const FILES = [
-  './', './app.js?v=9', './workout.js?v=9', './style.css?v=6',
+  './', './app.js?v=10', './workout.js?v=10', './style.css?v=6',
   './hero.webp?v=6', './manifest.webmanifest', './icon-192.png', './icon-512.png'
 ];
 const ASSETS = new Set(FILES.slice(1).map(path => new URL(path, self.registration.scope).href));

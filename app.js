@@ -3,7 +3,7 @@ const step = document.querySelector('#step');
 const preferences = {minutes:30,level:2,mix:50};
 const levels = ['Easy','Light','Moderate','Challenging','Hard','Very hard','Advanced'];
 const selected = new Set();
-let skillChoice='auto';
+let skillChoice='';
 let dumbbells=false;
 let machines=false;
 let installPrompt;
@@ -38,7 +38,7 @@ function setup(focus=true) {
   ${slider('level','Difficulty','↗',1,7,1,'1 · Easy','7 · Advanced','4')}
   ${slider('mix','Training focus','◇',0,100,10,'Fitness','Calisthenics','Balanced')}
   <label id="skillField" class="equipment" hidden>Planche progression
-    <select id="skill"><option value="auto">Match level</option>${plancheSkills.map(([name],i)=>`<option value="${i}">${name}</option>`).join('')}</select>
+    <select id="skill"><option value="">No planche</option>${plancheSkills.map(([name],i)=>`<option value="${i}">${name}</option>`).join('')}</select>
   </label>
   <div class="control"><div class="focus-label" id="focus-label">Workout areas</div>
   <div class="chips" role="group" aria-labelledby="focus-label">${groups.map(group=>`<button type="button" class="chip" data-group="${group}" aria-pressed="${selected.has(group)}">${group}</button>`).join('')}</div>
@@ -47,14 +47,18 @@ function setup(focus=true) {
   <label class="equipment"><input type="checkbox" id="machines" ${machines?'checked':''}> I have access to gym machines</label>
   <button class="primary wide" id="next">Next <span aria-hidden="true">→</span></button>
   <button id="download" class="download">↓ Download app</button></section></div>`,focus);
+  function updateSkillField(){
+    const upperBody=!selected.size || selected.has('Chest') || selected.has('Shoulders');
+    document.getElementById('skillField').style.display=preferences.level>=5 && preferences.mix>0 && upperBody ? 'flex' : 'none';
+    document.getElementById('skillField').hidden=false;
+  }
   const labels={minutes:duration,level:i=>`${i} · ${levels[i-1]}`,mix:focusName};
   Object.keys(preferences).forEach(key=>{
     const input=document.getElementById(key);
     function update(){
       const value=Number(input.value);
       preferences[key]=value;
-      document.getElementById('skillField').style.display=preferences.level>=5 && preferences.mix>0 ? 'flex' : 'none';
-      document.getElementById('skillField').hidden=false;
+      updateSkillField();
       const display=labels[key](value);
       document.getElementById(key+'Value').textContent=display;
       input.setAttribute('aria-valuetext',display);
@@ -70,6 +74,7 @@ function setup(focus=true) {
       const group=button.dataset.group;
       if(selected.has(group)) selected.delete(group);
       else selected.add(group);
+      updateSkillField();
       button.setAttribute('aria-pressed',String(selected.has(group)));
     };
   });
@@ -114,7 +119,7 @@ function start() {
     const parts=[];
     if(stage.ready) parts.push({...stage,phase:'Get ready',seconds:stage.ready});
     parts.push({...stage,phase:stage.type});
-    if(stage.rest) parts.push({...recovery,phase:'Rest',seconds:stage.rest,number:stage.number,set:stage.set,sets:stage.sets});
+    if(stage.rest) parts.push({...recovery,cue:stage.hold?'Recover fully before continuing. Pause the timer if you need more rest.':recovery.cue,phase:'Rest',seconds:stage.rest,number:stage.number,set:stage.set,sets:stage.sets});
     return parts;
   });
   let elapsed=0;

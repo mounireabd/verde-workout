@@ -36,8 +36,8 @@ const library = [
   exercise('Cardio','calisthenics',3,'Squat to reach','reach','Sit your hips back, then stand and reach overhead.'),
   exercise('Cardio','calisthenics',6,'Jumping jacks','jump','Jump feet apart while raising your arms. Land softly and return.'),
   exercise('Chest','fitness',1,'Machine chest press','chestMachine','Set the handles near mid-chest. Keep your back supported as you press forward and return slowly.','Chest press machine'),
-  exercise('Back','fitness',2,'Seated cable row','cableRow','Brace your feet and keep your torso still. Draw the handle toward your ribs, then extend slowly.','Cable row machine'),
-  exercise('Legs','fitness',2,'Leg press','legMachine','Keep your back and hips supported. Press through both feet and return slowly before your hips lift.','Leg press machine'),
+  exercise('Back','fitness',2,'Seated cable row','cableRow','Brace your feet and keep your torso still. Draw the handle toward your ribs with elbows close. Let your arms extend slowly without rounding your back.','Cable row machine'),
+  exercise('Legs','fitness',2,'Leg press','legMachine','Keep your back and hips supported. Keep both feet flat on the platform. Press without locking your knees and return slowly with your hips supported.','Leg press machine'),
   exercise('Shoulders','fitness',2,'Machine shoulder press','shoulderMachine','Set the handles around shoulder height. Press upward smoothly while keeping your back supported.','Shoulder press machine'),
   exercise('Cardio','fitness',1,'Stationary bike','bike','Set the seat so your knee stays slightly bent at the bottom of the pedal stroke. Pedal smoothly.','Stationary bike'),
   exercise('Chest','calisthenics',2,'Slow wall push-up','wall','Lower toward a wall slowly, pause briefly, then press away while keeping your body straight.'),
@@ -65,10 +65,11 @@ const cooldowns = [
 const plancheSkills=[
   ['Planche lean','Keep your toes down and elbows straight. Push the floor away as your shoulders move ahead of your wrists.',10],
   ['Tuck planche','Use a tuck you can already control. Push tall on straight arms, draw both knees toward your chest and briefly float your feet.',6],
+  ['Open tuck planche','From a stable tuck, keep your arms straight and slowly move your knees away from your chest. Keep your hips level with your shoulders.',5],
   ['Straddle planche','From a controlled tuck, extend your legs apart with level hips. Return to tuck before lowering your feet.',5],
-  ['Full planche','Use this hold only if you already control a straddle planche. Push tall on straight arms, lean forward and extend both legs together. Lower as soon as the body line breaks.',5]
+  ['Full planche','Use this hold only if you already control a straddle planche. Push tall on straight arms, lean forward and extend both legs straight together until your body is horizontal. Lower as soon as the body line breaks.',5]
 ];
-function generate(minutes, level, mix, previous, selected=[], dumbbells=false, machines=false, skillChoice='auto') {
+function generate(minutes, level, mix, previous, selected=[], dumbbells=false, machines=false, skillChoice='') {
   const targets=selected.length ? selected : groups.slice(0,4);
   const rotate=(list,index)=>list.slice(index).concat(list.slice(0,index));
   const pick=list=>list[Math.floor(Math.random()*list.length)];
@@ -86,6 +87,8 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
   const circuits=[];
   let fitnessUsed=0;
   let previousMove;
+  const skillGroup=targets.find(group=>group==='Chest' || group==='Shoulders');
+  const rank=plancheSkills.findIndex((_,index)=>String(index)===String(skillChoice));
   let skillAdded=false;
   for(let round=0;round<rounds;round++){
     const circuit=[];
@@ -115,10 +118,9 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
       const varied=advanced.length ? advanced : pool;
       const shuffled=varied.filter(item=>item!==previous?.circuits[round]?.[i]);
       let item=pick(shuffled.length ? shuffled : varied);
-      if(!skillAdded && level>=5 && style==='calisthenics' && ['Chest','Shoulders'].includes(group)){
-        const rank=skillChoice==='auto' ? level-5 : Number(skillChoice);
+      if(!skillAdded && level>=5 && style==='calisthenics' && skillGroup && rank>=0){
         const [name,cue,hold]=plancheSkills[rank];
-        item={...exercise(group,style,5,name,'planche',cue),hold,rank};
+        item={...exercise(skillGroup,style,5,name,'planche',cue),hold,rank};
         skillAdded=true;
       }
       circuit.push(item);
@@ -185,7 +187,8 @@ function drawExercise(canvas, exercise, seconds, reduced) {
       head=[221,106];shoulder=[199,110];hip=[150,rank===0?132:109];
       hands=[[181,174],[174,171]];elbows=[[190,142],[186,140]];
       if(rank===1){knees=[[174,130],[170,128]];feet=[[143,143],[139,140]];}
-      else if(rank===2){knees=[[117,99],[117,119]];feet=[[87,89],[87,129]];}
+      else if(rank===2){knees=[[147,136],[143,134]];feet=[[119,134],[115,132]];}
+      else if(rank===3){knees=[[117,99],[117,119]];feet=[[87,89],[87,129]];}
       else {knees=[[117,rank===0?151:108],[121,rank===0?150:111]];feet=[[87,rank===0?174:108],[91,rank===0?172:111]];}
       break;
     }
