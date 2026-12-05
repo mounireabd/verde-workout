@@ -50,12 +50,15 @@ function setup(focus=true) {
 }
 function review(previous) {
   plan=generate(preferences.minutes,preferences.level,preferences.mix,previous);
-  const {minutes,level,mix,circuit,work,rounds,swap,swapIndex}=plan;
+  const {minutes,level,mix,circuit,work,rounds,swap,swapIndex,stages}=plan;
+  const warmup=stages.filter(stage=>stage.type==='Warm-up');
+  const rest=stages.find(stage=>stage.type==='Circuit').rest;
   view('02 / Review',`<section class="panel solo"><h2 tabindex="-1">Your workout</h2>
   <p class="sub">Review your circuit or shuffle for a new one with the same settings.</p>
   <div class="meta"><span class="pill">${duration(minutes)}</span><span class="pill">Level ${level} · ${levels[level-1]}</span><span class="pill">${focusName(mix)}</span></div>
-  <ul class="list"><li class="row"><strong>Warm-up</strong><small>5 min · march &amp; side steps</small></li>
-  <li class="row"><strong>Main circuit</strong><small>${rounds} rounds · ${work}s work / ${55-work}s recovery</small></li>
+  <ul class="list"><li class="row"><strong>Warm-up</strong><small>5 min total</small></li>
+  ${warmup.map(item=>`<li class="row"><span>${item.name}</span><small>${time(item.seconds)} + ${item.ready}s to get ready</small></li>`).join('')}
+  <li class="row"><strong>Main circuit</strong><small>${rounds} rounds · ${work}s work / ${rest}s rest after each set</small></li>
   ${circuit.map((item,i)=>`<li class="row"><span>${i+1}. ${item.name}</span>${i===swapIndex?`<small>Even rounds · ${swap.name}</small>`:''}</li>`).join('')}
   <li class="row"><strong>Cool-down</strong><small>5 min · easy walk</small></li></ul>
   <p class="sub">Total time includes 5-second countdowns and recovery. You can pause or end anytime.</p>
@@ -69,17 +72,17 @@ function start() {
     const parts=[];
     if(stage.ready) parts.push({...stage,phase:'Get ready',seconds:stage.ready});
     parts.push({...stage,phase:stage.type});
-    if(stage.rest) parts.push({...recovery,phase:'Recovery',seconds:stage.rest});
+    if(stage.rest) parts.push({...recovery,phase:'Rest',seconds:stage.rest,round:stage.round,slot:stage.slot});
     return parts;
   });
   let elapsed=0;
   segments.forEach(part=>{elapsed+=part.seconds*1000;part.end=elapsed;});
-  session={segments,total:elapsed,index:0,offset:0,started:performance.now(),paused:false};
+  session={segments,total:elapsed,index:0,offset:0,started:performance.now(),paused:false,skipped:0};
   view('03 / Workout',`<section class="panel solo"><div class="meta"><span class="pill" id="phase" aria-live="polite"></span><span class="pill" id="timeLeft"></span></div>
   <h2 tabindex="-1" id="exercise">March in place</h2><div class="stage"><canvas id="figure" width="640" height="400" aria-hidden="true"></canvas></div>
-  <p class="cue" id="cue"></p><div class="timer"><strong id="clock">0:05</strong><span id="status">Get ready</span></div>
+  <p class="cue" id="cue"></p><p class="sub" id="upcoming"></p><div class="timer"><strong id="clock">0:05</strong><span id="status">Get ready</span></div>
   <div class="progress" aria-hidden="true"><div id="fill"></div></div>
-  <div class="actions"><button id="end">End workout</button><button class="primary" id="pause">Pause</button></div></section>`);
+  <div class="actions"><button id="end">End workout</button><button id="skip">Skip exercise →</button><button class="primary" id="pause">Pause</button></div></section>`);
   const el=id=>document.getElementById(id);
   const canvas=el('figure');
   canvas.getContext('2d').scale(2,2);
@@ -90,7 +93,10 @@ function start() {
     while(elapsed>=segments[session.index].end) session.index++;
     const part=segments[session.index];
     if(part!==partShown){
-      el('phase').textContent=part.phase;
+      const next=segments.slice(session.index+1).find(item=>item.phase==='Get ready');
+      el('phase').textContent=part.round ? `${part.phase} · Round ${part.round} · Set ${part.slot}/5` : part.phase;
+      el('skip').disabled=part.phase==='Rest';
+      el('upcoming').textContent=part.phase==='Rest' && next ? `Up next · ${next.name}` : '';
       el('exercise').textContent=part.name;
       el('cue').textContent=part.cue;
       partShown=part;
@@ -118,11 +124,21 @@ function start() {
     el('pause').textContent='Pause';
     frame=requestAnimationFrame(tick);
   };
+  el('skip').onclick=()=>{
+    const active=segments[session.index];
+    if(active.phase==='Rest') return;
+    const exercise=active.phase==='Get ready' ? segments[session.index+1] : active;
+    session.skipped++;
+    session.offset=exercise.end;
+    session.started=performance.now();
+    cancelAnimationFrame(frame);
+    tick(session.started);
+  };
   el('end').onclick=()=>{if(confirm('End this workout and return to setup?')) setup();};
   tick(session.started);
 }
 function finish(){
-  view('Workout complete',`<section class="panel solo"><div class="end"><div class="eyebrow">✓ Session finished</div><h2 tabindex="-1">Workout complete</h2><p class="sub">You finished your ${duration(plan.minutes)} workout.</p><button id="again" class="primary wide">Build another workout</button></div></section>`);
+  view('Workout complete',`<section class="panel solo"><div class="end"><div class="eyebrow">✓ Session finished</div><h2 tabindex="-1">Workout complete</h2><p class="sub">${session.skipped ? `You reached the end of your workout and skipped ${session.skipped} ${session.skipped===1?'exercise':'exercises'}.` : `You finished your ${duration(plan.minutes)} workout.`}</p><button id="again" class="primary wide">Build another workout</button></div></section>`);
   document.getElementById('again').onclick=()=>setup();
 }
 setup(false);

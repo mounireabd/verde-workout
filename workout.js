@@ -1,24 +1,25 @@
 const move = (name, pose, cue) => ({name, pose, cue});
 const march = move('March in place','march','Stand tall and swing the opposite arm as you lift each knee.');
 const stepTouch = move('Side step touch','step','Step to the side and tap your trailing foot in. Alternate directions.');
-const recovery = move('Recovery walk','march','Walk gently in place and let your breathing settle.');
+const recovery = move('Rest','stand','Relax your shoulders and let your breathing settle.');
 const cool = move('Easy walk','march','Slow your steps gradually and relax your shoulders.');
 const fitness = [
-  march,stepTouch,
-  move('Low-impact step jacks','jack','Step one foot out as you sweep your arms up. Return and switch sides.'),
   move('Calf raises','calf','Lift both heels slowly. Lower with control. Use a wall for balance if needed.'),
   move('Squat to reach','reach','Sit your hips back, then stand and reach overhead.'),
-  move('Jumping jacks','jump','Jump feet apart while raising your arms. Land softly and return.'),
-  move('High knees','knees','Lift alternating knees and land softly under your hips.')
+  move('Standing knee raises','march','Lift one knee slowly. Lower your foot with control and alternate sides.'),
+  move('Standing side leg raises','balance','Stand tall and lift one leg to the side. Keep your hips level and alternate sides.'),
+  move('Glute bridge','bridge','Press through both heels and lift your hips. Lower slowly.'),
+  move('Bird dog','bird','Reach opposite arm and leg without twisting your hips. Switch sides.'),
+  move('Forearm plank','plank','Set elbows under shoulders and keep hips level as you breathe.')
 ];
 const strength = [
   move('Bodyweight squat','squat','Sit your hips back and keep your feet planted. Stand tall to finish.'),
   move('Wall push-up','wall','Keep your body straight as you bend your elbows toward the wall.'),
-  move('Glute bridge','bridge','Press through both heels and lift your hips. Lower slowly.'),
+  move('Bodyweight hip hinge','hinge','Soften your knees and send your hips back with a long spine. Stand tall.'),
   move('Knee push-up','kneePush','Keep a straight line from shoulders to knees as your chest lowers.'),
-  move('Bird dog','bird','Reach opposite arm and leg without twisting your hips. Switch sides.'),
+  move('Reverse lunge','lunge','Step back, bend both knees, then push through your front foot to stand. Alternate legs.'),
   move('Push-up','push','Brace your trunk and lower your chest and hips together.'),
-  move('Forearm plank','plank','Set elbows under shoulders and keep hips level as you breathe.'),
+  move('High plank','highPlank','Place your hands under your shoulders and keep a straight line from head to heels.'),
   move('Tempo squat','squat','Lower for three seconds, pause briefly, then stand with control.')
 ];
 function generate(minutes, level, mix, previous) {
@@ -54,7 +55,7 @@ function generate(minutes, level, mix, previous) {
     circuit.forEach((item,i)=>{
       const exercise = round%2===1 && i===swapIndex ? swap : item;
       const rest = 55-work;
-      stages.push({...exercise,type:'Circuit',seconds:work,ready:5,rest});
+      stages.push({...exercise,type:'Circuit',seconds:work,ready:5,rest,round:round+1,slot:i+1});
     });
   }
   stages.push({...cool,type:'Cool-down',seconds:295,ready:5});
@@ -64,7 +65,7 @@ function generate(minutes, level, mix, previous) {
 
 function drawExercise(canvas, pose, seconds, reduced) {
   const ctx=canvas.getContext('2d');
-  const cycle=(1-Math.cos(seconds*Math.PI*(pose==='knees'?1.5:pose==='squat'?0.55:0.85)))/2;
+  const cycle=(1-Math.cos(seconds*Math.PI*(pose==='squat'?0.55:0.85)))/2;
   const a=reduced ? Math.round(cycle) : cycle;
   const side=Math.sin(seconds*2.7)>=0?1:-1;
   let head=[159,52], shoulder=[159,75], hip=[160,119];
@@ -73,19 +74,33 @@ function drawExercise(canvas, pose, seconds, reduced) {
   let wall=false;
   switch(pose) {
     case 'march':
-    case 'knees': {
-      const lifted=pose==='knees'?42:23;
+    {
+      const lifted=23;
       const i=side===1?0:1, j=1-i;
       knees[i][1]-=lifted*a; feet[i][1]-=18*a;
       elbows[j][0]+=side*9*a; hands[j][1]-=30*a;
       break;
     }
     case 'step':
-    case 'jack':
-    case 'jump':
       feet[side===1?1:0][0]+=side*26*a;
-      if(pose==='jump') {feet[side===1?0:1][0]-=side*26*a;head[1]-=9*a;shoulder[1]-=9*a;hip[1]-=9*a;}
-      if(pose!=='step') {elbows=[[143-20*a,98-34*a],[177+20*a,98-34*a]];hands=[[145-21*a,116-84*a],[175+21*a,116-84*a]];}
+      break;
+    case 'balance': {
+      const i=side===1?1:0;
+      feet[i][0]+=side*35*a;feet[i][1]-=19*a;knees[i][0]+=side*21*a;knees[i][1]-=9*a;
+      break;
+    }
+    case 'hinge':
+      hip=[159-22*a,119+9*a];shoulder=[159+29*a,75+39*a];head=[159+50*a,52+56*a];
+      knees=[[151-9*a,148],[170-4*a,148]];
+      elbows=[[143+40*a,98+23*a],[177+24*a,98+21*a]];
+      hands=[[145+42*a,116+20*a],[175+25*a,116+16*a]];
+      break;
+    case 'lunge':
+      hip=[160,119+24*a];shoulder=[159,75+24*a];head=[159,52+24*a];
+      knees=[[151-24*a,148+19*a],[170+14*a,148]];
+      feet=[[149-36*a,174],[172+4*a,174]];
+      elbows.forEach(p=>p[1]+=24*a);hands.forEach(p=>p[1]+=24*a);
+      if(side<0) [0,1].forEach(i=>{knees[i][0]=320-knees[i][0];feet[i][0]=320-feet[i][0];});
       break;
     case 'calf':
       head[1]-=11*a; shoulder[1]-=11*a; hip[1]-=11*a;
@@ -118,10 +133,11 @@ function drawExercise(canvas, pose, seconds, reduced) {
       break;
     case 'plank':
     case 'push':
+    case 'highPlank':
     case 'kneePush': {
-      const plank=pose==='plank', kneesDown=pose==='kneePush', down=plank ? 0 : a*26;
+      const plank=pose==='plank', kneesDown=pose==='kneePush', down=plank || pose==='highPlank' ? 0 : a*26;
       head=[210,plank?115:104+down]; shoulder=[189,plank?128:116+down]; hip=[143,plank?143:134+down*.55];
-      elbows=plank?[[190,167],[195,163]]:[[188-25*a,145],[194-25*a,143]];
+      elbows=plank?[[190,167],[195,163]]:[[188-25*down/26,145],[194-25*down/26,143]];
       hands=plank?[[217,171],[220,167]]:[[190,174],[197,171]];
       knees=kneesDown?[[115,171],[121,168]]:[[113,154+down*.2],[120,151+down*.2]];
       feet=kneesDown?[[92,151],[99,149]]:[[87,174],[95,171]];
