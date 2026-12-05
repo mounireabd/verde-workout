@@ -3,3 +3,4 @@
 
 button:disabled{opacity:.52;cursor:default}#upcoming:empty{display:none}
 .install{margin-bottom:10px}.install p{margin:7px 0}
+.focus-label,.equipment{font-size:14px;font-weight:730}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.chip{padding:7px 10px;min-height:36px;border-radius:20px}.chip[aria-pressed=true]{background:var(--green);color:white}.equipment{display:flex;align-items:center;gap:8px;margin:3px 0 8px;min-height:32px}.equipment input{accent-color:var(--green);width:17px;height:17px}.download{display:block;margin:5px auto 0;background:transparent;font-size:12px;padding:4px 12px}.circuit{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.circuit .list{margin:2px 0}.circuit .row:last-child{border-bottom:0}

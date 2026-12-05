@@ -3,67 +3,100 @@ const march = move('March in place','march','Stand tall and swing the opposite a
 const stepTouch = move('Side step touch','step','Step to the side and tap your trailing foot in. Alternate directions.');
 const recovery = move('Rest','stand','Relax your shoulders and let your breathing settle.');
 const cool = move('Easy walk','march','Slow your steps gradually and relax your shoulders.');
-const fitness = [
-  move('Calf raises','calf','Lift both heels slowly. Lower with control. Use a wall for balance if needed.'),
-  move('Squat to reach','reach','Sit your hips back, then stand and reach overhead.'),
-  move('Standing knee raises','march','Lift one knee slowly. Lower your foot with control and alternate sides.'),
-  move('Standing side leg raises','balance','Stand tall and lift one leg to the side. Keep your hips level and alternate sides.'),
-  move('Glute bridge','bridge','Press through both heels and lift your hips. Lower slowly.'),
-  move('Bird dog','bird','Reach opposite arm and leg without twisting your hips. Switch sides.'),
-  move('Forearm plank','plank','Set elbows under shoulders and keep hips level as you breathe.')
+const groups = ['Chest','Back','Legs','Shoulders','Cardio'];
+const exercise = (group, style, min, name, pose, cue, equipment='') =>
+  ({...move(name,pose,cue),group,style,min,equipment});
+const library = [
+  exercise('Chest','fitness',1,'Standing chest squeeze','squeeze','Press your palms together in front of your chest, then ease off.'),
+  exercise('Chest','fitness',2,'Dumbbell floor press','floorPress','Lie with knees bent. Press the weights above your chest, then lower your upper arms gently.','Dumbbells'),
+  exercise('Chest','calisthenics',1,'Wall push-up','wall','Keep your body straight as you bend your elbows toward the wall.'),
+  exercise('Chest','calisthenics',3,'Knee push-up','kneePush','Keep a straight line from shoulders to knees as your chest lowers.'),
+  exercise('Chest','calisthenics',5,'Push-up','push','Brace your trunk and lower your chest and hips together.'),
+  exercise('Chest','calisthenics',7,'Paused push-up','push','Pause briefly just above the floor, then press up with control.'),
+  exercise('Back','fitness',1,'Bird dog','bird','Reach opposite arm and leg without twisting your hips. Switch sides.'),
+  exercise('Back','fitness',2,'Dumbbell bent-over row','row','Hinge forward with a long spine. Pull the weights toward your ribs and lower slowly.','Dumbbells'),
+  exercise('Back','calisthenics',1,'Prone W raise','prone','Lie face down and lift your elbows gently in a W shape. Keep your neck long.'),
+  exercise('Back','calisthenics',3,'Bodyweight hip hinge','hinge','Soften your knees. Send your hips back with a long spine, then stand tall.'),
+  exercise('Back','calisthenics',6,'Paused bird dog','bird','Pause with opposite arm and leg extended. Keep hips level, then switch.'),
+  exercise('Legs','fitness',1,'Calf raises','calf','Lift both heels slowly. Lower with control. Use a wall for balance if needed.'),
+  exercise('Legs','fitness',1,'Glute bridge','bridge','Press through both heels and lift your hips. Lower slowly.'),
+  exercise('Legs','fitness',2,'Dumbbell goblet squat','goblet','Hold a dumbbell at your chest. Bend your knees and hips, then stand tall.','Dumbbells'),
+  exercise('Legs','calisthenics',1,'Bodyweight squat','squat','Sit your hips back and keep your feet planted. Stand tall to finish.'),
+  exercise('Legs','calisthenics',3,'Reverse lunge','lunge','Step back and lower with control. Push through the front foot and switch legs.'),
+  exercise('Legs','calisthenics',6,'Tempo squat','squat','Lower for three seconds, pause briefly, then stand with control.'),
+  exercise('Shoulders','fitness',1,'Standing arm reaches','raise','Lift both arms forward to shoulder height, then lower slowly.'),
+  exercise('Shoulders','fitness',2,'Dumbbell overhead press','press','Start with weights at shoulder height. Press up without arching your lower back.','Dumbbells'),
+  exercise('Shoulders','calisthenics',1,'Wall slides','press','Stand against a wall and slide your arms upward as far as comfortable.'),
+  exercise('Shoulders','calisthenics',4,'High plank','highPlank','Place hands beneath your shoulders and keep hips level as you breathe.'),
+  exercise('Shoulders','calisthenics',6,'Plank shoulder taps','tap','From a high plank, tap one shoulder at a time without rocking your hips.'),
+  exercise('Cardio','fitness',1,'Side step touch','step',stepTouch.cue),
+  exercise('Cardio','fitness',3,'Brisk march','march','March briskly with a tall posture and swing the opposite arm.'),
+  exercise('Cardio','fitness',5,'Low-impact step jacks','jack','Step one foot out as your arms rise, then return and switch sides.'),
+  exercise('Cardio','calisthenics',1,'March in place','march',march.cue),
+  exercise('Cardio','calisthenics',3,'Squat to reach','reach','Sit your hips back, then stand and reach overhead.'),
+  exercise('Cardio','calisthenics',6,'Jumping jacks','jump','Jump feet apart while raising your arms. Land softly and return.')
 ];
-const strength = [
-  move('Bodyweight squat','squat','Sit your hips back and keep your feet planted. Stand tall to finish.'),
-  move('Wall push-up','wall','Keep your body straight as you bend your elbows toward the wall.'),
-  move('Bodyweight hip hinge','hinge','Soften your knees and send your hips back with a long spine. Stand tall.'),
-  move('Knee push-up','kneePush','Keep a straight line from shoulders to knees as your chest lowers.'),
-  move('Reverse lunge','lunge','Step back, bend both knees, then push through your front foot to stand. Alternate legs.'),
-  move('Push-up','push','Brace your trunk and lower your chest and hips together.'),
-  move('High plank','highPlank','Place your hands under your shoulders and keep a straight line from head to heels.'),
-  move('Tempo squat','squat','Lower for three seconds, pause briefly, then stand with control.')
+const warmups = [
+  [march,stepTouch],
+  [stepTouch,move('Easy arm reaches','raise','Reach smoothly through a comfortable range while breathing evenly.')],
+  [march,move('Gentle hip hinges','hinge','Bend softly at the hips and stand tall. Keep the range comfortable.')]
 ];
-function generate(minutes, level, mix, previous) {
-  function choose(pool, count) {
-    const sample = [...pool];
-    const chosen = [];
-    while (chosen.length < count) {
-      if (!sample.length) sample.push(...pool);
-      chosen.push(sample.splice(Math.floor(Math.random()*sample.length),1)[0]);
+const cooldowns = [
+  [cool,move('Slow shoulder rolls','roll','Roll your shoulders slowly and let your arms relax.')],
+  [move('Gentle side steps','step','Take small relaxed steps and gradually slow down.'),move('Relaxed breathing','breathe','Stand comfortably. Let your shoulders relax as you breathe slowly.')],
+  [cool,move('Gentle chest opener','open','Let your arms open gently at your sides. Hold a comfortable stretch and breathe.')]
+];
+function generate(minutes, level, mix, previous, selected=[], dumbbells=false) {
+  const targets=selected.length ? selected : groups.slice(0,4);
+  const rotate=(list,index)=>list.slice(index).concat(list.slice(0,index));
+  const pick=list=>list[Math.floor(Math.random()*list.length)];
+  const rounds=(minutes-10)/5;
+  const work=[20,25,30,35,40,43,45][level-1];
+  const rest=55-work;
+  const block=(pool,old)=>pick(pool.filter(pair=>pair!==old));
+  const warmup=block(warmups,previous?.warmup);
+  const cooldown=block(cooldowns,previous?.cooldown);
+  const stages=[];
+  function appendBlock(items,type){
+    items.forEach((item,i)=>stages.push({...item,type,ready:5,seconds:i===0?175:115}));
+  }
+  appendBlock(warmup,'Warm-up');
+  const circuits=[];
+  let fitnessUsed=0;
+  let previousMove;
+  for(let round=0;round<rounds;round++){
+    const circuit=[];
+    const order=rotate(targets,round%targets.length);
+    const strengthSlots=Math.floor((round+1)*mix/20)-Math.floor(round*mix/20);
+    const strengthOffset=round%5;
+    for(let i=0;i<5;i++){
+      const group=order[i%order.length];
+      const style=(i+strengthOffset)%5<strengthSlots?'calisthenics':'fitness';
+      const allowed=library.filter(item=>item.group===group && item.min<=level &&
+        (!item.equipment || dumbbells));
+      let pool=allowed.filter(item=>item.style===style);
+      const alternative=pool.filter(item=>item!==previousMove && !circuit.includes(item));
+      if(alternative.length) pool=alternative;
+      if(style==='fitness'){
+        const weighted=pool.filter(item=>item.equipment);
+        if(weighted.length && fitnessUsed%2===0) pool=weighted;
+        fitnessUsed++;
+      }
+      const advanced=pool.filter(item=>item.min>=level-1);
+      const varied=advanced.length ? advanced : pool;
+      const shuffled=varied.filter(item=>item!==previous?.circuits[round]?.[i]);
+      const item=pick(shuffled.length ? shuffled : varied);
+      circuit.push(item);
+      previousMove=item;
+      stages.push({...item,type:'Circuit',seconds:work,ready:5,rest,round:round+1,slot:i+1});
     }
-    return chosen;
+    circuits.push(circuit);
   }
-  const count = Math.floor(mix / 20);
-  const alternating = mix % 20 !== 0;
-  const scope = [3,4,5,7,8][level-1];
-  const fitnessPool = fitness.slice(0, Math.min(7,scope+1));
-  const strengthPool = strength.slice(0,scope);
-  let circuit;
-  do {
-    const mixed = [...choose(fitnessPool, 5-count), ...choose(strengthPool,count)];
-    circuit = choose(mixed, mixed.length);
-  } while (previous && circuit.every((item,i)=>item===previous[i]));
-  const swapIndex = alternating ? circuit.findIndex(item => fitnessPool.includes(item)) : -1;
-  const swap = alternating ? choose(strengthPool.filter(item=>!circuit.includes(item)).length
-    ? strengthPool.filter(item=>!circuit.includes(item)) : strengthPool, 1)[0] : null;
-  const stages = [
-    {...march, type:'Warm-up', seconds:175},
-    {...stepTouch,type:'Warm-up',seconds:115,ready:5}
-  ];
-  const work = [20,25,30,35,40][level-1];
-  const rounds = (minutes-10)/5;
-  for (let round=0; round<rounds; round++) {
-    circuit.forEach((item,i)=>{
-      const exercise = round%2===1 && i===swapIndex ? swap : item;
-      const rest = 55-work;
-      stages.push({...exercise,type:'Circuit',seconds:work,ready:5,rest,round:round+1,slot:i+1});
-    });
-  }
-  stages.push({...cool,type:'Cool-down',seconds:295,ready:5});
-  stages[0].ready=5;
-  return {circuit,stages,work,rounds,swap,swapIndex,minutes,level,mix};
+  appendBlock(cooldown,'Cool-down');
+  return {circuits,stages,work,rest,rounds,minutes,level,mix,targets,warmup,cooldown};
 }
 
-function drawExercise(canvas, pose, seconds, reduced) {
+function drawExercise(canvas, pose, seconds, reduced, equipment) {
   const ctx=canvas.getContext('2d');
   const cycle=(1-Math.cos(seconds*Math.PI*(pose==='squat'?0.55:0.85)))/2;
   const a=reduced ? Math.round(cycle) : cycle;
@@ -81,6 +114,48 @@ function drawExercise(canvas, pose, seconds, reduced) {
       elbows[j][0]+=side*9*a; hands[j][1]-=30*a;
       break;
     }
+    case 'raise':
+      elbows=[[143-12*a,98-16*a],[177+12*a,98-16*a]];
+      hands=[[145-21*a,116-42*a],[175+21*a,116-42*a]];
+      break;
+    case 'press':
+      elbows=[[133,90-34*a],[187,90-34*a]];
+      hands=[[130,72-43*a],[190,72-43*a]];
+      break;
+    case 'roll':
+      elbows.forEach(p=>p[1]-=10*a);hands.forEach(p=>p[1]-=10*a);
+      shoulder[1]-=7*a;
+      break;
+    case 'breathe':
+      shoulder[1]-=4*a;head[1]-=3*a;
+      break;
+    case 'squeeze':
+    case 'open':
+      elbows=[[142-17*a,94],[177+17*a,94]];
+      hands=[[157-38*a,92],[163+38*a,92]];
+      break;
+    case 'prone':
+      head=[207,153];shoulder=[186,157];hip=[144,163];
+      elbows=[[178,171-13*a],[180,148-13*a]];hands=[[197,174-13*a],[203,141-13*a]];
+      knees=[[115,167],[117,162]];feet=[[89,173],[92,168]];
+      break;
+    case 'floorPress':
+      head=[216,158];shoulder=[192,164];hip=[147,163];knees=[[122,130],[117,128]];feet=[[101,174],[95,170]];
+      elbows=[[173+12*a,171-35*a],[179+12*a,164-33*a]];
+      hands=[[179+14*a,148-44*a],[185+14*a,141-42*a]];
+      break;
+    case 'row':
+      hip=[139,117];shoulder=[180,98];head=[202,92];knees=[[149,147],[159,148]];feet=[[145,174],[158,174]];
+      elbows=[[176-29*a,125-27*a],[185-23*a,119-25*a]];
+      hands=[[172-4*a,150-35*a],[184-3*a,144-35*a]];
+      break;
+    case 'jack':
+    case 'jump':
+      feet[side===1?1:0][0]+=side*26*a;
+      if(pose==='jump'){feet[side===1?0:1][0]-=side*26*a;head[1]-=9*a;shoulder[1]-=9*a;hip[1]-=9*a;}
+      elbows=[[143-20*a,98-34*a],[177+20*a,98-34*a]];
+      hands=[[145-21*a,116-84*a],[175+21*a,116-84*a]];
+      break;
     case 'step':
       feet[side===1?1:0][0]+=side*26*a;
       break;
@@ -108,11 +183,13 @@ function drawExercise(canvas, pose, seconds, reduced) {
       feet=[[145,174-7*a],[170,174-7*a]];
       break;
     case 'squat':
+    case 'goblet':
     case 'reach':
       hip=[157-29*a,119+25*a]; shoulder=[163+4*a,75+28*a];head=[168+5*a,52+28*a];
       knees=[[162+12*a,146+2*a],[170+14*a,147+3*a]];
       feet=[[155,174],[166,174]];
       elbows=[[185,98-6*a],[188,97-6*a]]; hands=[[198,104-22*a],[202,98-20*a]];
+      if(pose==='goblet'){hands=[[175,78+27*a],[182,81+27*a]];}
       if(pose==='reach'){elbows=[[180,44+55*a],[185,42+52*a]];hands=[[184,21+73*a],[191,19+72*a]];}
       break;
     case 'wall':
@@ -133,12 +210,14 @@ function drawExercise(canvas, pose, seconds, reduced) {
       break;
     case 'plank':
     case 'push':
+    case 'tap':
     case 'highPlank':
     case 'kneePush': {
-      const plank=pose==='plank', kneesDown=pose==='kneePush', down=plank || pose==='highPlank' ? 0 : a*26;
+      const plank=pose==='plank', kneesDown=pose==='kneePush', down=plank || ['highPlank','tap'].includes(pose) ? 0 : a*26;
       head=[210,plank?115:104+down]; shoulder=[189,plank?128:116+down]; hip=[143,plank?143:134+down*.55];
       elbows=plank?[[190,167],[195,163]]:[[188-25*down/26,145],[194-25*down/26,143]];
       hands=plank?[[217,171],[220,167]]:[[190,174],[197,171]];
+      if(pose==='tap') {const arm=side===1?0:1;hands[arm]=[190-15*a,174-53*a];elbows[arm][0]-=23*a;}
       knees=kneesDown?[[115,171],[121,168]]:[[113,154+down*.2],[120,151+down*.2]];
       feet=kneesDown?[[92,151],[99,149]]:[[87,174],[95,171]];
       break;
@@ -154,5 +233,9 @@ function drawExercise(canvas, pose, seconds, reduced) {
   line([hip,knees[1],feet[1]],'#709b83',9);line([shoulder,elbows[1],hands[1]],'#709b83',7);
   line([hip,knees[0],feet[0]],'#254f3d',10);line([shoulder,hip],'#36745a',15);
   line([shoulder,elbows[0],hands[0]],'#254f3d',8);
+  if(equipment){
+    ctx.fillStyle='#98671f';
+    for(const [x,y] of hands) ctx.fillRect(x-7,y-4,14,8);
+  }
   ctx.fillStyle='#bd914e';ctx.beginPath();ctx.arc(...head,11,0,Math.PI*2);ctx.fill();
 }
