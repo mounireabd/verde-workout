@@ -1,7 +1,7 @@
 const move = (name, pose, cue) => ({name, pose, cue});
 const march = move('March in place','march','Stand tall and swing the opposite arm as you lift each knee.');
 const stepTouch = move('Side step touch','step','Step to the side and tap your trailing foot in. Alternate directions.');
-const recovery = move('Rest','stand','Relax your shoulders and let your breathing settle.');
+const recovery = move('Rest','coffee','Relax your shoulders and let your breathing settle.');
 const cool = move('Easy walk','march','Slow your steps gradually and relax your shoulders.');
 const groups = ['Chest','Back','Legs','Shoulders','Cardio'];
 const exercise = (group, style, min, name, pose, cue, equipment='') =>
@@ -34,7 +34,17 @@ const library = [
   exercise('Cardio','fitness',5,'Low-impact step jacks','jack','Step one foot out as your arms rise, then return and switch sides.'),
   exercise('Cardio','calisthenics',1,'March in place','march',march.cue),
   exercise('Cardio','calisthenics',3,'Squat to reach','reach','Sit your hips back, then stand and reach overhead.'),
-  exercise('Cardio','calisthenics',6,'Jumping jacks','jump','Jump feet apart while raising your arms. Land softly and return.')
+  exercise('Cardio','calisthenics',6,'Jumping jacks','jump','Jump feet apart while raising your arms. Land softly and return.'),
+  exercise('Chest','fitness',1,'Machine chest press','chestMachine','Set the handles near mid-chest. Keep your back supported as you press forward and return slowly.','Chest press machine'),
+  exercise('Back','fitness',2,'Seated cable row','cableRow','Brace your feet and keep your torso still. Draw the handle toward your ribs, then extend slowly.','Cable row machine'),
+  exercise('Legs','fitness',2,'Leg press','legMachine','Keep your back and hips supported. Press through both feet and return slowly before your hips lift.','Leg press machine'),
+  exercise('Shoulders','fitness',2,'Machine shoulder press','shoulderMachine','Set the handles around shoulder height. Press upward smoothly while keeping your back supported.','Shoulder press machine'),
+  exercise('Cardio','fitness',1,'Stationary bike','bike','Set the seat so your knee stays slightly bent at the bottom of the pedal stroke. Pedal smoothly.','Stationary bike'),
+  exercise('Chest','calisthenics',2,'Slow wall push-up','wall','Lower toward a wall slowly, pause briefly, then press away while keeping your body straight.'),
+  exercise('Back','fitness',3,'Dumbbell Romanian deadlift','hinge','Keep the weights close to your legs. Move your hips back with softly bent knees and stand tall.','Dumbbells'),
+  exercise('Legs','calisthenics',3,'Lateral lunge','sideLunge','Step to the side and sit into the stepping hip. Push back to center, then alternate sides.'),
+  exercise('Shoulders','calisthenics',6,'Pike push-up','pike','Lift your hips into an inverted V. Bend your elbows to lower your head between your hands, then press up.'),
+  exercise('Cardio','fitness',3,'Lateral shuffle','step','Stay low with soft knees. Take quick side steps in both directions without crossing your feet.')
 ];
 const warmups = [
   [march,stepTouch],
@@ -46,7 +56,7 @@ const cooldowns = [
   [move('Gentle side steps','step','Take small relaxed steps and gradually slow down.'),move('Relaxed breathing','breathe','Stand comfortably. Let your shoulders relax as you breathe slowly.')],
   [cool,move('Gentle chest opener','open','Let your arms open gently at your sides. Hold a comfortable stretch and breathe.')]
 ];
-function generate(minutes, level, mix, previous, selected=[], dumbbells=false) {
+function generate(minutes, level, mix, previous, selected=[], dumbbells=false, machines=false) {
   const targets=selected.length ? selected : groups.slice(0,4);
   const rotate=(list,index)=>list.slice(index).concat(list.slice(0,index));
   const pick=list=>list[Math.floor(Math.random()*list.length)];
@@ -73,13 +83,15 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false) {
       const group=order[i%order.length];
       const style=(i+strengthOffset)%5<strengthSlots?'calisthenics':'fitness';
       const allowed=library.filter(item=>item.group===group && item.min<=level &&
-        (!item.equipment || dumbbells));
+        (!item.equipment || (item.equipment==='Dumbbells' ? dumbbells : machines)));
       let pool=allowed.filter(item=>item.style===style);
       const alternative=pool.filter(item=>item!==previousMove && !circuit.includes(item));
       if(alternative.length) pool=alternative;
       if(style==='fitness'){
-        const weighted=pool.filter(item=>item.equipment);
-        if(weighted.length && fitnessUsed%2===0) pool=weighted;
+        const machinePool=pool.filter(item=>item.equipment && item.equipment!=='Dumbbells');
+        const weights=pool.filter(item=>item.equipment==='Dumbbells');
+        if(machinePool.length && (!weights.length || fitnessUsed%2===0)) pool=machinePool;
+        else if(weights.length && (machinePool.length || fitnessUsed%2===0)) pool=weights;
         fitnessUsed++;
       }
       const advanced=pool.filter(item=>item.min>=level-1);
@@ -105,6 +117,8 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
   let elbows=[[143,98],[177,98]], hands=[[145,116],[175,116]];
   let knees=[[151,148],[170,148]], feet=[[149,174],[172,174]];
   let wall=false;
+  const props=[];
+  const prop=(...points)=>props.push(points);
   switch(pose) {
     case 'march':
     {
@@ -114,6 +128,52 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
       elbows[j][0]+=side*9*a; hands[j][1]-=30*a;
       break;
     }
+    case 'coffee': {
+      const sip=reduced ? 0 : (1-Math.cos(seconds*2))/2;
+      head=[122,65];shoulder=[115,86];hip=[113,130];
+      knees=[[147,135],[140,138]];feet=[[151,174],[143,174]];
+      elbows=[[143,116-12*sip],[137,112]];hands=[[169-30*sip,108-32*sip],[169,117]];
+      prop([99,92],[99,137],[134,137],[134,175]);
+      prop([100,137],[100,175]);prop([162,125],[232,125]);prop([199,125],[199,175]);prop([182,175],[216,175]);
+      break;
+    }
+    case 'chestMachine':
+    case 'cableRow':
+    case 'shoulderMachine': {
+      head=[121,62];shoulder=[116,82];hip=[113,127];
+      knees=[[146,129],[140,133]];feet=[[151,173],[145,173]];
+      prop([97,80],[97,132],[132,132]);prop([112,132],[112,175],[204,175],[204,75]);
+      if(pose==='shoulderMachine'){
+        elbows=[[128,103-35*a],[135,98-34*a]];hands=[[130,78-38*a],[140,73-36*a]];
+        prop([204,75],[179,49],[140,73-36*a]);
+      }else{
+        const reach=pose==='cableRow' ? 1-a : a;
+        elbows=[[118+32*reach,104-13*reach],[125+31*reach,100-13*reach]];
+        hands=[[139+40*reach,91],[146+40*reach,86]];
+        prop([204,91],hands[0]);
+      }
+      break;
+    }
+    case 'legMachine':
+      head=[92,89];shoulder=[106,110];hip=[132,143];
+      knees=[[159+24*a,108+8*a],[166+23*a,114+8*a]];feet=[[194+21*a,122-8*a],[200+21*a,126-8*a]];
+      elbows=[[119,130],[125,127]];hands=[[136,133],[143,129]];
+      prop([83,107],[126,151],[149,153]);prop([126,151],[126,175],[235,175],[217,131],[195,107]);
+      prop([183+21*a,106-8*a],[205+21*a,133-8*a]);break;
+    case 'bike': {
+      const pedal=reduced ? 0 : Math.sin(seconds*4);
+      head=[143,57];shoulder=[132,76];hip=[109,118];elbows=[[147,96],[152,99]];hands=[[170,94],[174,98]];
+      knees=[[145,128-9*pedal],[145,128+9*pedal]];feet=[[142+10*pedal,149+9*pedal],[142-10*pedal,149-9*pedal]];
+      prop([102,120],[119,120]);prop([109,121],[142,149],[177,150],[171,97]);prop([118,173],[186,173]);prop([142,149],[142,173]);break;
+    }
+    case 'sideLunge':
+      hip=[159+side*22*a,119+19*a];shoulder=[159+side*14*a,75+15*a];head=[159+side*14*a,52+15*a];
+      knees=[[138+side*9*a,150],[182+side*9*a,150]];feet=[[126,174],[194,174]];
+      elbows=[[148,103],[171,104]];hands=[[156,98],[163,98]];break;
+    case 'pike':
+      hip=[136,91];shoulder=[178,126+15*a];head=[190,135+19*a];
+      knees=[[113,133],[118,131]];feet=[[91,174],[98,173]];
+      elbows=[[180-14*a,151],[187-14*a,149]];hands=[[180,174],[187,172]];break;
     case 'raise':
       elbows=[[143-12*a,98-16*a],[177+12*a,98-16*a]];
       hands=[[145-21*a,116-42*a],[175+21*a,116-42*a]];
@@ -230,10 +290,17 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
     ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));
     ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
   }
+  props.forEach(points=>line(points,'#a88a54',5));
   line([hip,knees[1],feet[1]],'#709b83',9);line([shoulder,elbows[1],hands[1]],'#709b83',7);
   line([hip,knees[0],feet[0]],'#254f3d',10);line([shoulder,hip],'#36745a',15);
   line([shoulder,elbows[0],hands[0]],'#254f3d',8);
-  if(equipment){
+  if(pose==='coffee'){
+    const [x,y]=hands[0];
+    ctx.fillStyle='#be9150';ctx.fillRect(x-2,y-9,11,10);
+    ctx.strokeStyle='#be9150';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+9,y-4,3,0,Math.PI*2);ctx.stroke();
+    line([[x+2,y-13],[x+5,y-17],[x+4,y-21]],'#8fac99',1.5);
+  }
+  if(equipment==='Dumbbells'){
     ctx.fillStyle='#98671f';
     for(const [x,y] of hands) ctx.fillRect(x-7,y-4,14,8);
   }

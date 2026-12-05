@@ -4,6 +4,7 @@ const preferences = {minutes:30,level:2,mix:50};
 const levels = ['Easy','Light','Moderate','Challenging','Hard','Very hard','Advanced'];
 const selected = new Set();
 let dumbbells=false;
+let machines=false;
 let installPrompt;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -39,6 +40,7 @@ function setup(focus=true) {
   <div class="chips" role="group" aria-labelledby="focus-label">${groups.map(group=>`<button type="button" class="chip" data-group="${group}" aria-pressed="${selected.has(group)}">${group}</button>`).join('')}</div>
   <p class="scale">Choose any combination. Leave blank for full-body strength.</p></div>
   <label class="equipment"><input type="checkbox" id="equipment" ${dumbbells?'checked':''}> I have dumbbells</label>
+  <label class="equipment"><input type="checkbox" id="machines" ${machines?'checked':''}> I have access to gym machines</label>
   <button class="primary wide" id="next">Next <span aria-hidden="true">→</span></button>
   <button id="download" class="download">↓ Download app</button></section></div>`,focus);
   const labels={minutes:duration,level:i=>`${i} · ${levels[i-1]}`,mix:focusName};
@@ -64,6 +66,7 @@ function setup(focus=true) {
     };
   });
   document.getElementById('equipment').onchange=event=>{dumbbells=event.target.checked;};
+  document.getElementById('machines').onchange=event=>{machines=event.target.checked;};
   document.getElementById('download').onclick=async()=>{
     if(installPrompt){
       const prompt=installPrompt;
@@ -78,15 +81,15 @@ function setup(focus=true) {
   document.getElementById('next').onclick=()=>review();
 }
 function review(previous) {
-  plan=generate(preferences.minutes,preferences.level,preferences.mix,previous,[...selected],dumbbells);
+  plan=generate(preferences.minutes,preferences.level,preferences.mix,previous,[...selected],dumbbells,machines);
   const {minutes,level,mix,circuits,work,rest,rounds,stages,targets}=plan;
   const block=name=>stages.filter(stage=>stage.type===name).map(item=>
     `<li class="row"><span>${item.name}</span><small>${time(item.seconds)} + ${item.ready}s to get ready</small></li>`).join('');
-  const gear=circuits.flat().some(item=>item.equipment);
+  const gear=[...new Set(circuits.flat().map(item=>item.equipment).filter(Boolean))];
   view('02 / Review',`<section class="panel solo"><h2 tabindex="-1">Your workout</h2>
   <p class="sub">Review your circuit or shuffle for a new one with the same settings.</p>
   <div class="meta"><span class="pill">${duration(minutes)}</span><span class="pill">Level ${level} · ${levels[level-1]}</span><span class="pill">${focusName(mix)}</span></div>
-  <p class="sub">${targets.join(' · ')}${gear ? ' · Dumbbells needed' : ''}</p>
+  <p class="sub">${targets.join(' · ')}${gear.length ? ' · Equipment needed: '+gear.join(', ') : ''}</p>
   <ul class="list"><li class="row"><strong>Warm-up</strong><small>5 min total</small></li>
   ${block('Warm-up')}</ul>
   <div class="row"><strong>Main circuit</strong><small>${rounds} rounds · ${work}s work / ${rest}s rest after each set</small></div>
@@ -111,7 +114,7 @@ function start() {
   let elapsed=0;
   segments.forEach(part=>{elapsed+=part.seconds*1000;part.end=elapsed;});
   const firstCircuit=segments.findIndex(part=>part.type==='Circuit');
-  session={segments,total:elapsed,index:0,offset:0,started:performance.now(),paused:false,skipped:0};
+  session={segments,total:elapsed,index:0,offset:0,started:performance.now(),paused:false,skipped:0,skippedRest:0};
   view('03 / Workout',`<section class="panel solo"><div class="meta"><span class="pill" id="phase" aria-live="polite"></span><span class="pill" id="timeLeft"></span></div>
   <h2 tabindex="-1" id="exercise">March in place</h2><div class="stage"><canvas id="figure" width="640" height="400" aria-hidden="true"></canvas></div>
   <p class="cue" id="cue"></p><p class="sub" id="upcoming"></p><div class="timer"><strong id="clock">0:05</strong><span id="status">Get ready</span></div>
@@ -129,7 +132,7 @@ function start() {
     if(part!==partShown){
       const next=segments.slice(session.index+1).find(item=>item.phase==='Get ready');
       el('phase').textContent=part.round ? `${part.phase} · Round ${part.round} · Set ${part.slot}/5` : part.phase;
-      el('skip').disabled=part.phase==='Rest';
+      el('skip').textContent=part.phase==='Rest' ? 'Skip rest →' : 'Skip exercise →';
       el('skipWarmup').hidden=part.type!=='Warm-up';
       el('upcoming').textContent=part.phase==='Rest' && next ? `Up next · ${next.name}` : '';
       el('exercise').textContent=part.name;
@@ -167,7 +170,11 @@ function start() {
   }
   el('skip').onclick=()=>{
     const active=segments[session.index];
-    if(active.phase==='Rest') return;
+    if(active.phase==='Rest'){
+      session.skippedRest++;
+      jumpTo(active.end);
+      return;
+    }
     const exercise=active.phase==='Get ready' ? segments[session.index+1] : active;
     session.skipped++;
     jumpTo(exercise.end);
@@ -181,7 +188,7 @@ function start() {
   tick(session.started);
 }
 function finish(){
-  view('Workout complete',`<section class="panel solo"><div class="end"><div class="eyebrow">✓ Session finished</div><h2 tabindex="-1">Workout complete</h2><p class="sub">${session.skipped ? `You reached the end of your workout and skipped ${session.skipped} ${session.skipped===1?'exercise':'exercises'}.` : `You finished your ${duration(plan.minutes)} workout.`}</p><button id="again" class="primary wide">Build another workout</button></div></section>`);
+  view('Workout complete',`<section class="panel solo"><div class="end"><div class="eyebrow">✓ Session finished</div><h2 tabindex="-1">Workout complete</h2><p class="sub">${session.skipped ? `You reached the end of your workout and skipped ${session.skipped} ${session.skipped===1?'exercise':'exercises'}.` : session.skippedRest ? 'You reached the end of your workout.' : `You finished your ${duration(plan.minutes)} workout.`}</p><button id="again" class="primary wide">Build another workout</button></div></section>`);
   document.getElementById('again').onclick=()=>setup();
 }
 setup(false);
