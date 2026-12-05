@@ -100,12 +100,20 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
       const item=pick(shuffled.length ? shuffled : varied);
       circuit.push(item);
       previousMove=item;
-      stages.push({...item,type:'Circuit',seconds:work,ready:5,rest,round:round+1,slot:i+1});
+
     }
     circuits.push(circuit);
   }
+  const counts=new Map();
+  for(const item of circuits.flat()) counts.set(item,(counts.get(item)||0)+1);
+  const exercises=Array.from(counts,([item,sets])=>({...item,sets}));
+  exercises.forEach((item,index)=>{
+    for(let set=1;set<=item.sets;set++){
+      stages.push({...item,type:'Exercise',number:index+1,set,ready:5,seconds:work,rest});
+    }
+  });
   appendBlock(cooldown,'Cool-down');
-  return {circuits,stages,work,rest,rounds,minutes,level,mix,targets,warmup,cooldown};
+  return {exercises,circuits,stages,work,rest,rounds,minutes,level,mix,targets,warmup,cooldown};
 }
 
 function drawExercise(canvas, pose, seconds, reduced, equipment) {
@@ -291,9 +299,26 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
     ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
   }
   props.forEach(points=>line(points,'#a88a54',5));
-  line([hip,knees[1],feet[1]],'#709b83',9);line([shoulder,elbows[1],hands[1]],'#709b83',7);
-  line([hip,knees[0],feet[0]],'#254f3d',10);line([shoulder,hip],'#36745a',15);
-  line([shoulder,elbows[0],hands[0]],'#254f3d',8);
+  // Draw tapered limbs so the silhouette follows the moving joints.
+  function limb(start,end,radius,tip,color){
+    const angle=Math.atan2(end[1]-start[1],end[0]-start[0]);
+    ctx.save();ctx.translate(...start);ctx.rotate(angle);
+    const length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,-radius);
+    ctx.quadraticCurveTo(length*.5,-radius*1.1,length,-tip);
+    ctx.arc(length,0,tip,-Math.PI/2,Math.PI/2);
+    ctx.quadraticCurveTo(length*.5,radius*.95,0,radius);
+    ctx.arc(0,0,radius,Math.PI/2,Math.PI*1.5);ctx.fill();ctx.restore();
+  }
+  for(const i of [1,0]){
+    const skin=i?'#ac7556':'#cb906b';
+    limb(hip,knees[i],8,5,i?'#324d45':'#243b34');
+    limb(knees[i],feet[i],5,3,skin);
+    line([feet[i],[feet[i][0]+8,feet[i][1]+1]],'#254038',6);
+    if(i===0){limb(hip,shoulder,9,12,'#458367');limb(shoulder,head,4,4,skin);}
+    limb(shoulder,elbows[i],5,3.8,skin);limb(elbows[i],hands[i],4,2.7,skin);
+    limb(shoulder,[shoulder[0]*.63+elbows[i][0]*.37,shoulder[1]*.63+elbows[i][1]*.37],6,5,'#458367');
+  }
   if(pose==='coffee'){
     const [x,y]=hands[0];
     ctx.fillStyle='#be9150';ctx.fillRect(x-2,y-9,11,10);
@@ -304,5 +329,6 @@ function drawExercise(canvas, pose, seconds, reduced, equipment) {
     ctx.fillStyle='#98671f';
     for(const [x,y] of hands) ctx.fillRect(x-7,y-4,14,8);
   }
-  ctx.fillStyle='#bd914e';ctx.beginPath();ctx.arc(...head,11,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#c48c69';ctx.beginPath();ctx.ellipse(...head,8.5,11,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#42342e';ctx.beginPath();ctx.ellipse(head[0]-1,head[1]-5,8.8,6,-.14,0,Math.PI*2);ctx.fill();
 }

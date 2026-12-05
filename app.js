@@ -82,20 +82,18 @@ function setup(focus=true) {
 }
 function review(previous) {
   plan=generate(preferences.minutes,preferences.level,preferences.mix,previous,[...selected],dumbbells,machines);
-  const {minutes,level,mix,circuits,work,rest,rounds,stages,targets}=plan;
+  const {minutes,level,mix,circuits,exercises,work,rest,stages,targets}=plan;
   const block=name=>stages.filter(stage=>stage.type===name).map(item=>
     `<li class="row"><span>${item.name}</span><small>${time(item.seconds)} + ${item.ready}s to get ready</small></li>`).join('');
   const gear=[...new Set(circuits.flat().map(item=>item.equipment).filter(Boolean))];
   view('02 / Review',`<section class="panel solo"><h2 tabindex="-1">Your workout</h2>
-  <p class="sub">Review your circuit or shuffle for a new one with the same settings.</p>
+  <p class="sub">Review your exercises or shuffle for a new one with the same settings.</p>
   <div class="meta"><span class="pill">${duration(minutes)}</span><span class="pill">Level ${level} · ${levels[level-1]}</span><span class="pill">${focusName(mix)}</span></div>
   <p class="sub">${targets.join(' · ')}${gear.length ? ' · Equipment needed: '+gear.join(', ') : ''}</p>
   <ul class="list"><li class="row"><strong>Warm-up</strong><small>5 min total</small></li>
   ${block('Warm-up')}</ul>
-  <div class="row"><strong>Main circuit</strong><small>${rounds} rounds · ${work}s work / ${rest}s rest after each set</small></div>
-  <div class="rounds">${circuits.map((circuit,round)=>`<details class="circuit" ${round===0?'open':''}>
-    <summary>Round ${round+1}</summary><ol class="list">${circuit.map((item,i)=>`<li class="row"><span>${i+1}. ${item.name}</span><small>${item.group}${item.equipment?' · '+item.equipment:''}</small></li>`).join('')}</ol>
-  </details>`).join('')}</div>
+  <div class="row"><strong>Exercises</strong><small>${work}s work / ${rest}s rest per set</small></div>
+  <ol class="list">${exercises.map((item,i)=>`<li class="row"><span>${i+1}. ${item.name}</span><small>${item.sets} ${item.sets===1?'set':'sets'}${item.equipment?' · '+item.equipment:''}</small></li>`).join('')}</ol>
   <ul class="list"><li class="row"><strong>Cool-down</strong><small>5 min total</small></li>${block('Cool-down')}</ul>
   <p class="sub">Total time includes 5-second countdowns and recovery. You can pause or end anytime.</p>
   <div class="actions"><button id="back">← Return</button><button id="shuffle">↻ Shuffle</button><button class="primary" id="accept">Accept &amp; start →</button></div></section>`);
@@ -108,12 +106,12 @@ function start() {
     const parts=[];
     if(stage.ready) parts.push({...stage,phase:'Get ready',seconds:stage.ready});
     parts.push({...stage,phase:stage.type});
-    if(stage.rest) parts.push({...recovery,phase:'Rest',seconds:stage.rest,round:stage.round,slot:stage.slot});
+    if(stage.rest) parts.push({...recovery,phase:'Rest',seconds:stage.rest,number:stage.number,set:stage.set,sets:stage.sets});
     return parts;
   });
   let elapsed=0;
   segments.forEach(part=>{elapsed+=part.seconds*1000;part.end=elapsed;});
-  const firstCircuit=segments.findIndex(part=>part.type==='Circuit');
+  const firstCircuit=segments.findIndex(part=>part.type==='Exercise');
   session={segments,total:elapsed,index:0,offset:0,started:performance.now(),paused:false,skipped:0,skippedRest:0};
   view('03 / Workout',`<section class="panel solo"><div class="meta"><span class="pill" id="phase" aria-live="polite"></span><span class="pill" id="timeLeft"></span></div>
   <h2 tabindex="-1" id="exercise">March in place</h2><div class="stage"><canvas id="figure" width="640" height="400" aria-hidden="true"></canvas></div>
@@ -131,7 +129,7 @@ function start() {
     const part=segments[session.index];
     if(part!==partShown){
       const next=segments.slice(session.index+1).find(item=>item.phase==='Get ready');
-      el('phase').textContent=part.round ? `${part.phase} · Round ${part.round} · Set ${part.slot}/5` : part.phase;
+      el('phase').textContent=part.number ? `${part.phase} · ${part.number}/${plan.exercises.length} · Set ${part.set}/${part.sets}` : part.phase;
       el('skip').textContent=part.phase==='Rest' ? 'Skip rest →' : 'Skip exercise →';
       el('skipWarmup').hidden=part.type!=='Warm-up';
       el('upcoming').textContent=part.phase==='Rest' && next ? `Up next · ${next.name}` : '';
@@ -177,7 +175,8 @@ function start() {
     }
     const exercise=active.phase==='Get ready' ? segments[session.index+1] : active;
     session.skipped++;
-    jumpTo(exercise.end);
+    const last=exercise.number ? segments.find(part=>part.number===exercise.number && part.set===part.sets && part.phase==='Exercise') : exercise;
+    jumpTo(last.end);
   };
   el('skipWarmup').onclick=()=>{
     if(segments[session.index].type!=='Warm-up') return;
