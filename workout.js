@@ -44,7 +44,13 @@ const library = [
   exercise('Back','fitness',3,'Dumbbell Romanian deadlift','hinge','Keep the weights close to your legs. Move your hips back with softly bent knees and stand tall.','Dumbbells'),
   exercise('Legs','calisthenics',3,'Lateral lunge','sideLunge','Step to the side and sit into the stepping hip. Push back to center, then alternate sides.'),
   exercise('Shoulders','calisthenics',6,'Pike push-up','pike','Lift your hips into an inverted V. Bend your elbows to lower your head between your hands, then press up.'),
-  exercise('Cardio','fitness',3,'Lateral shuffle','step','Stay low with soft knees. Take quick side steps in both directions without crossing your feet.')
+  exercise('Cardio','fitness',3,'Lateral shuffle','step','Stay low with soft knees. Take quick side steps in both directions without crossing your feet.'),
+  exercise('Legs','calisthenics',5,'Skater squat','skater','Stand on one leg. Reach your other knee behind you, lower with control, and drive up. Alternate sides.'),
+  exercise('Legs','calisthenics',7,'Pistol squat','pistol','Extend one leg forward. Lower on the standing leg through a controlled range, then rise. Alternate sides.'),
+  exercise('Chest','calisthenics',6,'Pseudo planche push-up','pseudoPush','Keep feet planted and shoulders slightly ahead of hands. Maintain the lean as you lower and press up.'),
+  exercise('Back','calisthenics',5,'Prone W to Y reach','wy','Lie face down. Lift your arms into a W, reach forward into a Y, then draw your elbows back.'),
+  exercise('Cardio','calisthenics',6,'Cross-body mountain climber','climber','From a high plank, bring one knee toward the opposite elbow. Step back and switch sides.')
+
 ];
 const warmups = [
   [march,stepTouch],
@@ -56,7 +62,13 @@ const cooldowns = [
   [move('Gentle side steps','step','Take small relaxed steps and gradually slow down.'),move('Relaxed breathing','breathe','Stand comfortably. Let your shoulders relax as you breathe slowly.')],
   [cool,move('Gentle chest opener','open','Let your arms open gently at your sides. Hold a comfortable stretch and breathe.')]
 ];
-function generate(minutes, level, mix, previous, selected=[], dumbbells=false, machines=false) {
+const plancheSkills=[
+  ['Planche lean','Keep your toes down and elbows straight. Push the floor away as your shoulders move ahead of your wrists.',10],
+  ['Tuck planche','Use a tuck you can already control. Push tall on straight arms, draw both knees toward your chest and briefly float your feet.',6],
+  ['Straddle planche','From a controlled tuck, extend your legs apart with level hips. Return to tuck before lowering your feet.',5],
+  ['Full planche','Use this hold only if you already control a straddle planche. Push tall on straight arms, lean forward and extend both legs together. Lower as soon as the body line breaks.',5]
+];
+function generate(minutes, level, mix, previous, selected=[], dumbbells=false, machines=false, skillChoice='auto') {
   const targets=selected.length ? selected : groups.slice(0,4);
   const rotate=(list,index)=>list.slice(index).concat(list.slice(0,index));
   const pick=list=>list[Math.floor(Math.random()*list.length)];
@@ -74,6 +86,7 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
   const circuits=[];
   let fitnessUsed=0;
   let previousMove;
+  let skillAdded=false;
   for(let round=0;round<rounds;round++){
     const circuit=[];
     const order=rotate(targets,round%targets.length);
@@ -85,6 +98,10 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
       const allowed=library.filter(item=>item.group===group && item.min<=level &&
         (!item.equipment || (item.equipment==='Dumbbells' ? dumbbells : machines)));
       let pool=allowed.filter(item=>item.style===style);
+      if(level>=5 && style==='calisthenics'){
+        const hardest=Math.max(...pool.map(item=>item.min));
+        pool=pool.filter(item=>item.min>=hardest-1);
+      }
       const alternative=pool.filter(item=>item!==previousMove && !circuit.includes(item));
       if(alternative.length) pool=alternative;
       if(style==='fitness'){
@@ -97,7 +114,13 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
       const advanced=pool.filter(item=>item.min>=level-1);
       const varied=advanced.length ? advanced : pool;
       const shuffled=varied.filter(item=>item!==previous?.circuits[round]?.[i]);
-      const item=pick(shuffled.length ? shuffled : varied);
+      let item=pick(shuffled.length ? shuffled : varied);
+      if(!skillAdded && level>=5 && style==='calisthenics' && ['Chest','Shoulders'].includes(group)){
+        const rank=skillChoice==='auto' ? level-5 : Number(skillChoice);
+        const [name,cue,hold]=plancheSkills[rank];
+        item={...exercise(group,style,5,name,'planche',cue),hold,rank};
+        skillAdded=true;
+      }
       circuit.push(item);
       previousMove=item;
 
@@ -107,9 +130,10 @@ function generate(minutes, level, mix, previous, selected=[], dumbbells=false, m
   const counts=new Map();
   for(const item of circuits.flat()) counts.set(item,(counts.get(item)||0)+1);
   const exercises=Array.from(counts,([item,sets])=>({...item,sets}));
+  exercises.sort((left,right)=>Number(Boolean(right.hold))-Number(Boolean(left.hold)));
   exercises.forEach((item,index)=>{
     for(let set=1;set<=item.sets;set++){
-      stages.push({...item,type:'Exercise',number:index+1,set,ready:5,seconds:work,rest});
+      stages.push({...item,type:'Exercise',number:index+1,set,ready:5,seconds:item.hold || work,rest:55-(item.hold || work)});
     }
   });
   appendBlock(cooldown,'Cool-down');
@@ -156,6 +180,31 @@ function drawExercise(canvas, exercise, seconds, reduced) {
       elbows[j][0]+=side*9*a; hands[j][1]-=30*a;
       break;
     }
+    case 'planche':{
+      const rank=exercise.rank;
+      head=[221,106];shoulder=[199,110];hip=[150,rank===0?132:109];
+      hands=[[181,174],[174,171]];elbows=[[190,142],[186,140]];
+      if(rank===1){knees=[[174,130],[170,128]];feet=[[143,143],[139,140]];}
+      else if(rank===2){knees=[[117,99],[117,119]];feet=[[87,89],[87,129]];}
+      else {knees=[[117,rank===0?151:108],[121,rank===0?150:111]];feet=[[87,rank===0?174:108],[91,rank===0?172:111]];}
+      break;
+    }
+    case 'skater':
+    case 'pistol':
+      hip=[157-18*a,119+25*a];shoulder=[161+6*a,75+28*a];head=[166+9*a,52+28*a];
+      knees=[[163+13*a,148],[pose==='pistol'?180:149,143+8*a]];
+      feet=[[154,174],[pose==='pistol'?206:129,pose==='pistol'?148-6*a:153+6*a]];
+      hands=[[190,96],[196,94]];elbows=[[177,102],[182,100]];
+      if(side<0){knees.reverse();feet.reverse();}break;
+    case 'wy':
+      head=[207,153];shoulder=[186,157];hip=[144,163];knees=[[115,167],[117,162]];feet=[[89,173],[92,168]];
+      elbows=[[178+27*a,166],[180+25*a,138]];hands=[[197+28*a,171],[199+26*a,128]];break;
+    case 'pseudoPush':
+    case 'climber':
+      shoulder=[196,112+(pose==='pseudoPush'?26*a:0)];head=[218,shoulder[1]-10];hip=[146,133+(pose==='pseudoPush'?14*a:0)];
+      hands=[[181,174],[185,172]];elbows=hands.map(h=>jointBetween(shoulder,h,34,32,1));
+      knees=[[115,153],[120,150]];feet=[[87,174],[93,172]];
+      if(pose==='climber'){const i=side===1?0:1;knees[i]=[118+64*a,151-18*a];feet[i]=[89+51*a,173-10*a];}break;
     case 'coffee': {
       const sip=reduced ? 0 : (1-Math.cos(seconds*2))/2;
       head=[122,65];shoulder=[115,86];hip=[113,130];

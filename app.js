@@ -3,6 +3,7 @@ const step = document.querySelector('#step');
 const preferences = {minutes:30,level:2,mix:50};
 const levels = ['Easy','Light','Moderate','Challenging','Hard','Very hard','Advanced'];
 const selected = new Set();
+let skillChoice='auto';
 let dumbbells=false;
 let machines=false;
 let installPrompt;
@@ -36,6 +37,9 @@ function setup(focus=true) {
   ${slider('minutes','Workout time','◷',20,120,10,'20 min','2 hours','70 min')}
   ${slider('level','Difficulty','↗',1,7,1,'1 · Easy','7 · Advanced','4')}
   ${slider('mix','Training focus','◇',0,100,10,'Fitness','Calisthenics','Balanced')}
+  <label id="skillField" class="equipment" hidden>Planche progression
+    <select id="skill"><option value="auto">Match level</option>${plancheSkills.map(([name],i)=>`<option value="${i}">${name}</option>`).join('')}</select>
+  </label>
   <div class="control"><div class="focus-label" id="focus-label">Workout areas</div>
   <div class="chips" role="group" aria-labelledby="focus-label">${groups.map(group=>`<button type="button" class="chip" data-group="${group}" aria-pressed="${selected.has(group)}">${group}</button>`).join('')}</div>
   <p class="scale">Choose any combination. Leave blank for full-body strength.</p></div>
@@ -49,6 +53,8 @@ function setup(focus=true) {
     function update(){
       const value=Number(input.value);
       preferences[key]=value;
+      document.getElementById('skillField').style.display=preferences.level>=5 && preferences.mix>0 ? 'flex' : 'none';
+      document.getElementById('skillField').hidden=false;
       const display=labels[key](value);
       document.getElementById(key+'Value').textContent=display;
       input.setAttribute('aria-valuetext',display);
@@ -57,6 +63,8 @@ function setup(focus=true) {
     input.oninput=update;
     update();
   });
+  document.getElementById('skill').value=skillChoice;
+  document.getElementById('skill').onchange=event=>{skillChoice=event.target.value;};
   app.querySelectorAll('[data-group]').forEach(button=>{
     button.onclick=()=>{
       const group=button.dataset.group;
@@ -81,7 +89,7 @@ function setup(focus=true) {
   document.getElementById('next').onclick=()=>review();
 }
 function review(previous) {
-  plan=generate(preferences.minutes,preferences.level,preferences.mix,previous,[...selected],dumbbells,machines);
+  plan=generate(preferences.minutes,preferences.level,preferences.mix,previous,[...selected],dumbbells,machines,skillChoice);
   const {minutes,level,mix,circuits,exercises,work,rest,stages,targets}=plan;
   const block=name=>stages.filter(stage=>stage.type===name).map(item=>
     `<li class="row"><span>${item.name}</span><small>${time(item.seconds)} + ${item.ready}s to get ready</small></li>`).join('');
@@ -92,8 +100,8 @@ function review(previous) {
   <p class="sub">${targets.join(' · ')}${gear.length ? ' · Equipment needed: '+gear.join(', ') : ''}</p>
   <ul class="list"><li class="row"><strong>Warm-up</strong><small>5 min total</small></li>
   ${block('Warm-up')}</ul>
-  <div class="row"><strong>Exercises</strong><small>${work}s work / ${rest}s rest per set</small></div>
-  <ol class="list">${exercises.map((item,i)=>`<li class="row"><span>${i+1}. ${item.name}</span><small>${item.sets} ${item.sets===1?'set':'sets'}${item.equipment?' · '+item.equipment:''}</small></li>`).join('')}</ol>
+  <div class="row"><strong>Exercises</strong><small>${work}s work / ${rest}s rest per standard set</small></div>
+  <ol class="list">${exercises.map((item,i)=>`<li class="row"><span>${i+1}. ${item.name}</span><small>${item.sets} ${item.sets===1?'set':'sets'}${item.hold?` · up to ${item.hold}s hold / ${55-item.hold}s rest`:''}${item.equipment?' · '+item.equipment:''}</small></li>`).join('')}</ol>
   <ul class="list"><li class="row"><strong>Cool-down</strong><small>5 min total</small></li>${block('Cool-down')}</ul>
   <p class="sub">Total time includes 5-second countdowns and recovery. You can pause or end anytime.</p>
   <div class="actions"><button id="back">← Return</button><button id="shuffle">↻ Shuffle</button><button class="primary" id="accept">Accept &amp; start →</button></div></section>`);
