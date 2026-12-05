@@ -77,12 +77,13 @@ function start() {
   });
   let elapsed=0;
   segments.forEach(part=>{elapsed+=part.seconds*1000;part.end=elapsed;});
+  const firstCircuit=segments.findIndex(part=>part.type==='Circuit');
   session={segments,total:elapsed,index:0,offset:0,started:performance.now(),paused:false,skipped:0};
   view('03 / Workout',`<section class="panel solo"><div class="meta"><span class="pill" id="phase" aria-live="polite"></span><span class="pill" id="timeLeft"></span></div>
   <h2 tabindex="-1" id="exercise">March in place</h2><div class="stage"><canvas id="figure" width="640" height="400" aria-hidden="true"></canvas></div>
   <p class="cue" id="cue"></p><p class="sub" id="upcoming"></p><div class="timer"><strong id="clock">0:05</strong><span id="status">Get ready</span></div>
   <div class="progress" aria-hidden="true"><div id="fill"></div></div>
-  <div class="actions"><button id="end">End workout</button><button id="skip">Skip exercise →</button><button class="primary" id="pause">Pause</button></div></section>`);
+  <button class="wide" id="skipWarmup" hidden>Skip warm-up →</button><div class="actions"><button id="end">End workout</button><button id="skip">Skip exercise →</button><button class="primary" id="pause">Pause</button></div></section>`);
   const el=id=>document.getElementById(id);
   const canvas=el('figure');
   canvas.getContext('2d').scale(2,2);
@@ -96,6 +97,7 @@ function start() {
       const next=segments.slice(session.index+1).find(item=>item.phase==='Get ready');
       el('phase').textContent=part.round ? `${part.phase} · Round ${part.round} · Set ${part.slot}/5` : part.phase;
       el('skip').disabled=part.phase==='Rest';
+      el('skipWarmup').hidden=part.type!=='Warm-up';
       el('upcoming').textContent=part.phase==='Rest' && next ? `Up next · ${next.name}` : '';
       el('exercise').textContent=part.name;
       el('cue').textContent=part.cue;
@@ -124,15 +126,23 @@ function start() {
     el('pause').textContent='Pause';
     frame=requestAnimationFrame(tick);
   };
+  function jumpTo(end) {
+    session.offset=end;
+    session.started=performance.now();
+    cancelAnimationFrame(frame);
+    tick(session.started);
+  }
   el('skip').onclick=()=>{
     const active=segments[session.index];
     if(active.phase==='Rest') return;
     const exercise=active.phase==='Get ready' ? segments[session.index+1] : active;
     session.skipped++;
-    session.offset=exercise.end;
-    session.started=performance.now();
-    cancelAnimationFrame(frame);
-    tick(session.started);
+    jumpTo(exercise.end);
+  };
+  el('skipWarmup').onclick=()=>{
+    if(segments[session.index].type!=='Warm-up') return;
+    session.skipped+=segments.slice(session.index,firstCircuit).filter(part=>part.phase==='Warm-up').length;
+    jumpTo(segments[firstCircuit-1].end);
   };
   el('end').onclick=()=>{if(confirm('End this workout and return to setup?')) setup();};
   tick(session.started);

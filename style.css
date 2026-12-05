@@ -2,3 +2,4 @@
 @media(max-width:720px){.top,main,footer{width:calc(100% - 30px)}.top{height:61px}main{padding-top:15px}.grid{grid-template-columns:1fr;gap:13px}.hero{min-height:185px;border-radius:20px;background-position:center 47%}.hero-copy{padding:18px 20px}.hero h1{font-size:34px;margin:6px 0 7px}.hero p{font-size:12px;max-width:190px}.panel{padding:17px;border-radius:20px}.sub{margin-bottom:13px}.control{padding:9px 0}.control i{width:25px;height:25px}input[type=range]{margin:2px 0 0}.stage canvas{max-height:31vh;object-fit:contain}footer{padding-top:13px}}
 
 button:disabled{opacity:.52;cursor:default}#upcoming:empty{display:none}
+.install{margin-bottom:10px}.install p{margin:7px 0}
